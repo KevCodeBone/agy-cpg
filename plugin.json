@@ -1,0 +1,6 @@
+{
+  "name": "joern-cpg",
+  "version": "1.0.0",
+  "author": "kevin",
+  "description": "Automatic Joern CPG rendering, git/session lifecycle sync, sharded codebase topology preamble (<=16k tokens), and SQLite FTS5 Scala query RAG MCP server."
+}

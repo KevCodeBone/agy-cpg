@@ -1,0 +1,23 @@
+{
+  "joern-cpg-session": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./bin/session_start.py",
+        "timeout": 120
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./bin/post_tool_use.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "joern-cpg": {
+      "command": "python3",
+      "args": ["./mcp/joern_mcp.py"]
+    }
+  }
+}
