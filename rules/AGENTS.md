@@ -1,6 +1,6 @@
 # Joern CPG Workspace Rules
 
-- Every session receives a sharded codebase topology preamble generated from the repository's Joern CPG stored under `~/.gemini/antigravity-cli/brain/joern/`.
-- Use the topology shards (`api_and_entrypoints`, `hot_paths`, `stores_and_types`, `integration_map`) to integrate with existing pipelines and components before introducing parallel implementations.
-- Before writing a new Joern Scala (`.sc`) query, call `joern_search_library` on the `joern-cpg` MCP server to inspect past queries and starter recipes matching your task.
-- When running queries via `joern_run_script`, always provide a concise, descriptive `intent` (and optional `tags`) so the SQLite FTS5 query library grows into a high-signal RAG reference for future sessions.
+- **CPG-first navigation**: Rely on the SessionStart Joern CPG topology and the `joern-cpg` MCP tools for codebase exploration (symbols, call graphs, routes, dataflows, types, and I/O sinks) instead of directory traversals, broad `find`/`grep` sweeps, or speculative file reads. Reserve `read_file` for targeted inspection of the exact files and line ranges pinpointed by the topology or CPG queries (such as right before editing).
+- **Orient and integrate first**: Every session receives a sharded codebase topology preamble generated from the repository's Joern CPG under `~/.gemini/antigravity-cli/brain/joern/`. Use `api_and_entrypoints`, `hot_paths`, `stores_and_types`, and `integration_map` to integrate with existing pipelines and components before introducing parallel implementations.
+- **Reuse saved scripts by name**: Before writing a new Joern Scala (`.sc`) query, call `joern_search_library` on the `joern-cpg` MCP server to check existing scripts and starter recipes. If a saved script fits, run it directly by name via `joern_run_script(script_name="...")` rather than rewriting or re-sending Scala code.
+- **Grow the query library**: When running a new query via `joern_run_script`, always provide a concise, descriptive `intent` (and optional `script_name` / `tags`) so the SQLite FTS5 library accumulates reusable named scripts ranked by relevance and `use_count`.

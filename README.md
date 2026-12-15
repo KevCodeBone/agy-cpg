@@ -136,8 +136,8 @@ Small shards donate unused budget to larger shards via water-filling allocation;
 
 `mcp/joern_mcp.py` exposes three tools:
 
-- **`joern_search_library`**: Searches `library.db` using SQLite FTS5 (`porter unicode61` tokenizer + BM25 ranking over intent, tags, language, script source, and output preview). Pre-seeded with 4 starter recipes covering method inventory, caller/callee tracing, HTTP handlers, and database sinks.
-- **`joern_run_script`**: Runs an inline Scala snippet (auto-wrapped in `@main def main(): Unit` if omitted) or a `.sc` file against the repo's CPG. Requires a descriptive `intent` (and optional `tags`) so every execution enriches `library.db`.
+- **`joern_search_library`**: Searches `library.db` using SQLite FTS5 (`porter unicode61` tokenizer + BM25 ranking over `name`, `intent`, `tags`, `language`, `script_source`, and `output_preview`). Pre-seeded with 4 named starter recipes (`list-internal-methods`, `trace-callers-callees`, `find-http-handlers`, `locate-database-sinks`). Each match includes its `script_name`, `use_count`, source, and sample output.
+- **`joern_run_script`**: Runs a saved script directly by `script_name` (e.g. `{"script_name": "find-http-handlers"}`), OR executes a new inline Scala snippet (auto-wrapped in `@main def main(): Unit` if omitted) or `.sc` file against the repo's CPG. Every run increments `use_count`; new scripts require a descriptive `intent` (and optional `script_name` / `tags`) and are automatically named and indexed in `library.db`.
 - **`joern_cpg_status`**: Reports repository identity, branch/commit/fingerprint, CPG freshness, brain paths, and Git hook status, with optional `rebuild` and `install_git_hooks` flags.
 
 ---

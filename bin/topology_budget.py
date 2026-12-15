@@ -186,7 +186,8 @@ def render_budgeted_topology(
     header = f"""## Joern CPG Sharded Codebase Topology (`{repo_root}`)
 - **State**: branch=`{branch}`, head=`{short_head}`, language=`{language}`
 - **CPG in Brain**: `{cpg_path}` (accessible without permission prompts)
-- **MCP Guidance**: Before writing custom `.sc` queries, call `joern_search_library` to reuse proven Scala examples; run new queries via `joern_run_script` with a clear `intent`.
+- **Navigation Priority**: Rely on this CPG topology and the `joern-cpg` MCP tools for codebase discovery (symbols, call graphs, routes, dataflows, sinks) instead of directory traversals, broad grep/find sweeps, or speculative file reads; reserve file reads for targeted files and line ranges once located.
+- **MCP Workflow**: Call `joern_search_library` first and run matching saved scripts directly by name via `joern_run_script(script_name="...")`; for new `.sc` queries, pass a clear `intent` (and optional `script_name` / `tags`) to grow the library.
 
 """
 

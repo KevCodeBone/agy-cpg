@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import re
 from typing import Any
 
 
@@ -86,6 +87,7 @@ class QueryExecutionResult:
 @dataclass(frozen=True)
 class QueryRecord:
     record_id: int
+    name: str
     intent: str
     tags: str
     language: str
@@ -105,9 +107,11 @@ class QueryRecord:
 @dataclass(frozen=True)
 class RunScriptRequest:
     intent: str
+    script_name: str
     script_source: str
     is_inline: bool
     script_path: str
+    run_saved_by_name: bool
     repo_path: Path
     tags: str
     timeout_sec: int
@@ -244,17 +248,48 @@ def wrap_inline_scala_snippet(snippet: str) -> str:
 """
 
 
+def normalize_script_name(raw_name: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9._-]+", "-", raw_name.strip().lower()).strip("-._")
+    if not cleaned:
+        raise ValueError(f"Invalid script_name: {raw_name!r}")
+    return cleaned[:64].rstrip("-._")
+
+
 def parse_run_script_request(raw_args: dict[str, Any]) -> RunScriptRequest:
-    if "intent" not in raw_args:
-        raise ValueError("Missing required argument: intent")
-    intent = require_non_empty_string(raw_args["intent"], "intent")
+    raw_script_name = optional_string(raw_args, "script_name").strip()
+    script_name = normalize_script_name(raw_script_name) if raw_script_name else ""
     inline_script = optional_string(raw_args, "script").strip()
     raw_script_path = optional_string(raw_args, "script_path").strip()
 
-    if not inline_script and not raw_script_path:
-        raise ValueError("Provide either 'script' or 'script_path'")
     if inline_script and raw_script_path:
         raise ValueError("Provide either 'script' or 'script_path', not both")
+
+    raw_repo = optional_string(raw_args, "repo_path").strip()
+    repo_path = Path(raw_repo).expanduser().resolve() if raw_repo else Path.cwd().resolve()
+    tags = optional_string(raw_args, "tags").strip()
+    timeout_sec = max(10, min(optional_int(raw_args, "timeout_sec", 60), 300))
+
+    if not inline_script and not raw_script_path:
+        if not script_name:
+            raise ValueError(
+                "Provide 'script_name' to run a saved script, or provide 'intent' with 'script' or 'script_path'"
+            )
+        intent = optional_string(raw_args, "intent").strip()
+        return RunScriptRequest(
+            intent=intent,
+            script_name=script_name,
+            script_source="",
+            is_inline=False,
+            script_path="",
+            run_saved_by_name=True,
+            repo_path=repo_path,
+            tags=tags,
+            timeout_sec=timeout_sec,
+        )
+
+    if "intent" not in raw_args:
+        raise ValueError("Missing required argument: intent")
+    intent = require_non_empty_string(raw_args["intent"], "intent")
 
     if raw_script_path:
         resolved_script = Path(raw_script_path).expanduser().resolve()
@@ -268,16 +303,13 @@ def parse_run_script_request(raw_args: dict[str, Any]) -> RunScriptRequest:
         is_inline = True
         script_path_str = ""
 
-    raw_repo = optional_string(raw_args, "repo_path").strip()
-    repo_path = Path(raw_repo).expanduser().resolve() if raw_repo else Path.cwd().resolve()
-    tags = optional_string(raw_args, "tags").strip()
-    timeout_sec = max(10, min(optional_int(raw_args, "timeout_sec", 60), 300))
-
     return RunScriptRequest(
         intent=intent,
+        script_name=script_name,
         script_source=script_source,
         is_inline=is_inline,
         script_path=script_path_str,
+        run_saved_by_name=False,
         repo_path=repo_path,
         tags=tags,
         timeout_sec=timeout_sec,

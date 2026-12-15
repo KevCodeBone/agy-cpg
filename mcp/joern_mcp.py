@@ -35,7 +35,8 @@ SERVER_INFO = {"name": "joern-cpg", "version": "1.0.0"}
 
 def format_query_record_markdown(record: QueryRecord) -> str:
     preview = record.output_preview.strip() or "(no output captured)"
-    return f"""### Recipe #{record.record_id}: {record.intent}
+    return f"""### Script `{record.name}` (#{record.record_id}): {record.intent}
+- **Call by name**: `joern_run_script(script_name="{record.name}")`
 - **Language**: `{record.language}` | **Tags**: `{record.tags or 'none'}` | **Uses**: {record.use_count} | **Success**: {record.success}
 ```scala
 {record.script_source.strip()}
@@ -47,6 +48,32 @@ def format_query_record_markdown(record: QueryRecord) -> str:
 
 
 def handle_run_script(request: RunScriptRequest, library: QueryLibrary) -> dict[str, Any]:
+    if request.run_saved_by_name:
+        saved_record = library.get_by_name(request.script_name)
+        if saved_record is None:
+            return {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": f"No saved script named '{request.script_name}' found in query library.",
+                    }
+                ],
+                "isError": True,
+            }
+        script_name = saved_record.name
+        intent = request.intent or saved_record.intent
+        tags = request.tags or saved_record.tags
+        script_source = saved_record.script_source
+        is_inline = saved_record.is_inline
+        script_path = saved_record.script_path
+    else:
+        script_name = request.script_name
+        intent = request.intent
+        tags = request.tags
+        script_source = request.script_source
+        is_inline = request.is_inline
+        script_path = request.script_path
+
     repo = inspect_repository(request.repo_path)
     brain_paths = build_brain_paths(repo)
     metadata, rebuilt = ensure_fresh_cpg(repo, brain_paths, force_rebuild=False)
@@ -59,7 +86,7 @@ def handle_run_script(request: RunScriptRequest, library: QueryLibrary) -> dict[
         encoding="utf-8",
         delete=False,
     ) as temp_file:
-        temp_file.write(request.script_source)
+        temp_file.write(script_source)
         temp_script_path = Path(temp_file.name)
 
     try:
@@ -74,14 +101,15 @@ def handle_run_script(request: RunScriptRequest, library: QueryLibrary) -> dict[
             temp_script_path.unlink()
 
     combined_output = exec_result.stderr if not exec_result.success and exec_result.stderr else exec_result.stdout
-    record_id = library.record_execution(
-        intent=request.intent,
-        tags=request.tags,
+    record = library.record_execution(
+        name=script_name,
+        intent=intent,
+        tags=tags,
         language=metadata.language,
         repo_name=repo.slug,
-        script_source=request.script_source,
-        is_inline=request.is_inline,
-        script_path=request.script_path,
+        script_source=script_source,
+        is_inline=is_inline,
+        script_path=script_path,
         success=exec_result.success,
         output_preview=combined_output,
         execution_ms=exec_result.duration_ms,
@@ -95,7 +123,9 @@ def handle_run_script(request: RunScriptRequest, library: QueryLibrary) -> dict[
         }
 
     response_text = f"""status: success
-library_record_id: {record_id}
+script_name: {record.name}
+library_record_id: {record.record_id}
+use_count: {record.use_count}
 cpg_path: {brain_paths.cpg_path}
 cpg_rebuilt_before_run: {rebuilt}
 language: {metadata.language}
@@ -180,16 +210,28 @@ TOOL_DEFINITIONS = [
         {
             "name": "joern_run_script",
             "description": (
-                "Run an inline Joern Scala snippet or .sc script file against the repository's "
-                "stored CPG in Antigravity brain storage. Requires 'intent' so the script is "
-                "indexed in the SQLite RAG library for future sessions."
+                "Run a saved query by 'script_name', OR execute a new inline Joern Scala snippet "
+                "or .sc script file against the repository's CPG in Antigravity brain storage. "
+                "When running a new script, 'intent' is required so it is named and indexed in "
+                "the SQLite RAG library for future sessions."
             ),
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "script_name": {
+                        "type": "string",
+                        "description": (
+                            "Name of a saved script from joern_search_library to run directly "
+                            "(when 'script' and 'script_path' are omitted), OR optional custom "
+                            "slug name to assign when saving a new script."
+                        ),
+                    },
                     "intent": {
                         "type": "string",
-                        "description": "Clear natural-language description of what this query answers.",
+                        "description": (
+                            "Clear natural-language description of what this query answers "
+                            "(required for new scripts; optional when calling a saved 'script_name')."
+                        ),
                     },
                     "script": {
                         "type": "string",
@@ -212,7 +254,6 @@ TOOL_DEFINITIONS = [
                         "description": "Execution timeout in seconds (10-300, default 60).",
                     },
                 },
-                "required": ["intent"],
             },
         },
         {
